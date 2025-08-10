@@ -123,10 +123,7 @@ import {
 } from 'editor/environment-popover';
 import { Menu } from 'ui/menu/menu';
 import { onContextMenu } from 'ui/menu/context-menu';
-import {
-  deepActiveElement,
-  keyboardModifiersFromEvent,
-} from '../ui/events/utils';
+import { keyboardModifiersFromEvent } from '../ui/events/utils';
 import { getDefaultMenuItems } from 'editor/default-menu';
 import type { ModelState } from 'editor-model/types';
 import { _Model } from 'editor-model/model-private';
@@ -937,22 +934,6 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
       case 'virtual-keyboard-toggle':
         if (this.hasFocus()) updateEnvironmentPopover(this);
-        // Workaround a Chromium 133+ issue where the keyboard sink loses focus
-        // when the virtual keyboard is shown
-        // https://github.com/arnog/mathlive/issues/2588
-        // Only do the blur/focus cycle if the keyboard policy is not manual
-        // to avoid interfering with manual keyboard control (#2859)
-        if (
-          this.hasFocus() &&
-          this.options.mathVirtualKeyboardPolicy !== 'manual'
-        ) {
-          // Prevent the blur/focus cycle from triggering onBlur/onFocus
-          // which would disconnect/reconnect the virtual keyboard
-          this.focusBlurInProgress = true;
-          this.keyboardDelegate.blur();
-          this.keyboardDelegate.focus();
-          this.focusBlurInProgress = false;
-        }
         break;
 
       case 'resize':
@@ -1790,7 +1771,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
     );
   }
 
-  onFocus(options?: { suppressEvents?: boolean }): void {
+  onFocus(_options?: { suppressEvents?: boolean }): void {
     if (this.disabled || this.focusBlurInProgress || !this.blurred) return;
 
     // If another mathfield is globally tracked as focused, blur it first.
@@ -1839,87 +1820,14 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
     render(this, { interactive: true });
 
-    // Record which element has the focus now. The timer below compares it
-    // with the element that has the focus when the timer fires.
-    const activeElementOnFocus = deepActiveElement() as unknown as Node | null;
+    this.keyboardDelegate.focus();
+    this.connectToVirtualKeyboard();
+    this.focusBlurInProgress = false;
 
+    // Clear the flag after the DOM focus event has been processed
     setTimeout(() => {
-      if (!isValidMathfield(this)) return;
-
-      // Until this timer fires, `focusBlurInProgress` is true, and `onBlur()`
-      // ignores all blur events. If the focus moved away from this mathfield
-      // during that time, the blur was ignored. The focus moved away if:
-      // - another mathfield called `onFocus()` after this one, or
-      // - the focus moved to an element outside this mathfield.
-      // In that case, do not focus the keyboard sink: that would take the
-      // focus back from the other element, and the keystrokes typed there
-      // would be inserted in this mathfield. Do the blur that was ignored
-      // instead. Do not dispatch the `blur` event: if the keyboard sink had
-      // the focus, the host already received the native `blur` event, and if
-      // it did not have the focus, no `focus` event was dispatched.
-      // `deepActiveElement()` returns the focused element inside the shadow
-      // root (for example the keyboard sink or a toggle button), and
-      // `Node.contains()` does not cross the shadow boundary, so check both
-      // the host and its shadow root.
-      const activeElement = deepActiveElement() as unknown as Node | null;
-      const isInsideThisMathfield =
-        this.element?.contains(activeElement) ||
-        this.element?.shadowRoot?.contains(activeElement);
-      if (
-        _Mathfield._globallyFocusedMathfield !== this ||
-        (activeElement !== activeElementOnFocus && !isInsideThisMathfield)
-      ) {
-        this.focusBlurInProgress = false;
-        this.programmaticFocusInProgress = false;
-        this.onBlur({ dispatchEvents: false });
-        return;
-      }
-
-      // Only suppress events when responding to a DOM focus event to avoid
-      // double-dispatching (fixes #2665). When focus() is called
-      // programmatically, we want the events to fire normally (fixes #2816).
-      const suppressEvents = options?.suppressEvents ?? false;
-      if (suppressEvents) {
-        //
-        // Capture the focus/blur events to avoid double-dispatching
-        // When responding to a DOM focus event, just focus the keyboard
-        // delegate without the blur/focus cycle
-        //
-        const abortController = new AbortController();
-        const signal = abortController.signal;
-        const captureEvent = (evt: Event) => {
-          evt.preventDefault();
-          evt.stopPropagation();
-        };
-
-        // Add listeners that will capture focus/focusin events
-        for (const event of ['focus', 'focusin']) {
-          this.host?.addEventListener(event, captureEvent, {
-            capture: true,
-            signal,
-          });
-        }
-
-        this.focusBlurInProgress = false;
-        this.keyboardDelegate.focus();
-        this.connectToVirtualKeyboard();
-
-        // Abort the event listeners after a short delay to ensure all
-        // events from the focus have been captured
-        setTimeout(() => abortController.abort(), 0);
-      } else {
-        // Programmatic focus() call - just focus the keyboard delegate
-        // without blurring first (no need since we're not focused yet)
-        this.focusBlurInProgress = false;
-        this.keyboardDelegate.focus();
-        this.connectToVirtualKeyboard();
-
-        // Clear the flag after the DOM focus event has been processed
-        setTimeout(() => {
-          this.programmaticFocusInProgress = false;
-        }, 0);
-      }
-    }, 60);
+      this.programmaticFocusInProgress = false;
+    }, 0);
   }
 
   onBlur(options?: { dispatchEvents?: boolean }): void {
