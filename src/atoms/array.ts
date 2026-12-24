@@ -618,7 +618,9 @@ export class ArrayAtom extends Atom {
         separator.setStyle('height', totalHeight, 'em');
         separator.setStyle(
           'border-right',
-          `${arrayRuleWidth}em ${colDesc.separator} currentColor`
+          `${arrayRuleWidth}em ${
+            colDesc.separator === 'dashed' ? 'dashed' : 'solid'
+          } currentColor`
         );
         // We have box-sizing border-box, no need to correct the margin
         // separator.setStyle(

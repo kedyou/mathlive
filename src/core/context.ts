@@ -134,12 +134,14 @@ export class Context implements ContextInterface {
     this.minFontScale = template.minFontScale;
     this.maxMatrixCols = template.maxMatrixCols;
 
-    if (style?.color && style.color !== 'none') this.color = style.color;
-    else this.color = this.parent?.color ?? '';
+    this.color =
+      (style?.color !== 'none' && validateCssColor(style?.color)) ||
+      (this.parent?.color ?? '');
 
-    if (style?.backgroundColor && style.backgroundColor !== 'none')
-      this.backgroundColor = style.backgroundColor;
-    else this.backgroundColor = this.parent?.backgroundColor ?? '';
+    this.backgroundColor =
+      (style?.backgroundColor !== 'none' &&
+        validateCssColor(style?.backgroundColor)) ||
+      (this.parent?.backgroundColor ?? '');
 
     if (
       style?.fontSize &&

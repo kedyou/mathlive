@@ -14,6 +14,10 @@ printf "${BASENAME}${DOT}Updating the documentation\n"
 
 rm -rf ./temp-docs
 
+# This used to be a `postinstall` script, but those also run when the published
+# package is installed, and it doesn't include the `scripts` directory.
+node ./scripts/patch-typedoc.mjs
+
 # Config is in ./typdeoc.json
 ## npx typedoc --logLevel Verbose
 npx typedoc

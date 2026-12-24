@@ -32,6 +32,7 @@ import {
   serializeLatexValue,
 } from '../core/registers-utils';
 import { Context } from '../core/context';
+import { validateCssColor } from '../core/css-validate';
 import { T, Tc, S, Sc, SS, SSc } from '../core/mathstyle';
 import { VBox } from '../core/v-box';
 import type { Argument } from './types';
@@ -1049,7 +1050,7 @@ defineFunction('rule', '[raise:value]{width:value}{thickness:value}', {
     result.depth = -shift;
     result.setStyle('border-right-width', width, 'em');
     result.setStyle('border-top-width', height, 'em');
-    result.setStyle('border-color', atom.style.color);
+    result.setStyle('border-color', validateCssColor(atom.style.color));
     result.setStyle('vertical-align', shift, 'em');
     if (atom.isSelected) result.setStyle('opacity', '50%');
     atom.bind(ctx, result);

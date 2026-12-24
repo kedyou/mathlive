@@ -69,7 +69,7 @@ export function validateCssLength(
 export function validateCssColor(
   value: string | undefined
 ): string | undefined {
-  if (!value) return undefined;
+  if (!value || typeof value !== 'string') return undefined;
   const tokens = splitCssTokens(value);
   if (tokens?.length !== 1) return undefined;
   return isCssColor(tokens[0]) ? tokens[0] : undefined;

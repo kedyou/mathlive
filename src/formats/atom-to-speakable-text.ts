@@ -190,7 +190,7 @@ function atomicValue(atoms: undefined | readonly Atom[]): string {
 
 function atomsAsText(atoms: readonly Atom[] | undefined): string {
   if (!atoms) return '';
-  return atoms.map((atom) => atom.value).join('');
+  return speechText(atoms.map((atom) => atom.value).join(''));
 }
 
 function atomsAsPotentialText(
@@ -199,7 +199,7 @@ function atomsAsPotentialText(
   if (!atoms) return undefined;
   if (atoms.some((x) => x.type !== 'first' && x.value === undefined))
     return undefined;
-  return atoms.map((atom) => atom.value).join('');
+  return speechText(atoms.map((atom) => atom.value).join(''));
 }
 
 function emph(s: string) {
@@ -228,7 +228,7 @@ function atomsToSpeakableFragment(
       result += emph(atomToSpeakableFragment(mode, atom[i + 1]));
       i += 2;
     } else if (atom[i].mode === 'text') {
-      if (isInTextRun) result += atom[i].value ?? ' ';
+      if (isInTextRun) result += speechText(atom[i].value ?? ' ');
       else {
         isInTextRun = true;
         result += atomToSpeakableFragment('text', atom[i]);
@@ -276,10 +276,10 @@ function atomToSpeakableFragment(
     }
 
     if (/[a-z]/.test(c))
-      return ` <say-as interpret-as="character">${c}</say-as>`;
+      return ` <say-as interpret-as="character">${speechText(c)}</say-as>`;
     if (/[A-Z]/.test(c))
-      return `capital <say-as interpret-as="character">${c.toLowerCase()}</say-as>`;
-    return c;
+      return `capital <say-as interpret-as="character">${speechText(c.toLowerCase())}</say-as>`;
+    return speechText(c);
   }
 
   if (!atom) return '';
@@ -368,7 +368,7 @@ function atomToSpeakableFragment(
         ' <break time="300ms"/> ' +
         input +
         '. <break time="700ms"/>' +
-        ((atom as PromptAtom).correctness ?? '') +
+        speechText((atom as PromptAtom).correctness) +
         ' . <break time="700ms"/> ';
       break;
     case 'array':
@@ -491,12 +491,12 @@ function atomToSpeakableFragment(
         result +=
           (delimAtom.leftDelim
             ? PRONUNCIATION[delimAtom.leftDelim]
-            : undefined) ?? delimAtom.leftDelim;
+            : undefined) ?? speechText(delimAtom.leftDelim);
         result += atomToSpeakableFragment('math', atom.body);
         result +=
           (delimAtom.rightDelim
             ? PRONUNCIATION[delimAtom.rightDelim]
-            : undefined) ?? delimAtom.rightDelim;
+            : undefined) ?? speechText(delimAtom.rightDelim);
       }
 
       break;
@@ -515,7 +515,7 @@ function atomToSpeakableFragment(
       const macroName = command.replace(/^\\/g, '');
       const macro = getMacros()[macroName];
       if (macro?.expand) result += atomToSpeakableFragment('math', atom.body);
-      else result += `${macroName} `;
+      else result += `${speechText(macroName)} `;
 
       break;
     case 'placeholder':
@@ -561,7 +561,7 @@ function atomToSpeakableFragment(
           if (value) result += ' ' + value;
           else {
             const spokenName = latexValue
-              ? getSpokenName(latexValue.trim())
+              ? speechText(getSpokenName(latexValue.trim()))
               : '';
 
             result += spokenName ? spokenName : letter(atomValue);
@@ -657,14 +657,16 @@ function atomToSpeakableFragment(
           const value =
             PRONUNCIATION[atom.value] ??
             (atom.command ? PRONUNCIATION[atom.command] : undefined);
-          result += value ? value : ' ' + atom.value;
+          result += value ? value : ' ' + speechText(atom.value);
         } else if (atom.command) {
           if (atom.command === '\\mathop')
             result += atomToSpeakableFragment('math', atom.body);
           else {
-            result += atom.command.startsWith('\\')
-              ? ' ' + atom.command.slice(1)
-              : ' ' + atom.command;
+            result += speechText(
+              atom.command.startsWith('\\')
+                ? ' ' + atom.command.slice(1)
+                : ' ' + atom.command
+            );
           }
         }
       }

@@ -22,9 +22,10 @@ const APPLY_FUNCTION = '<mo>&#x2061;</mo>';
 
 const INVISIBLE_TIMES = '<mo>&#8290;</mo>';
 
-function xmlEscape(string: string): string {
+function xmlEscape(string: string | number | null | undefined): string {
   return (
-    string
+    // Atoms deserialized from JSON may have properties that are not strings
+    String(string ?? '')
       // `&` must be escaped first so the entities introduced below aren't
       // double-escaped.
       .replace(/&/g, '&amp;')
@@ -39,7 +40,7 @@ function makeID(id: string | undefined, options): string {
   if (!id || !options.generateID) return '';
   // Note: the 'extid' attribute is recognized by SRE as an attribute
   // to be passed to SSML as a <mark> tag.
-  return ` extid="${id}"`;
+  return ` extid="${xmlEscape(id)}"`;
 }
 
 function scanIdentifier(stream: MathMLStream, final: number, options) {
@@ -810,7 +811,7 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
       if (genfracAtom.hasBarLine) {
         const thickness = genfracAtom.barThickness;
         if (thickness && 'dimension' in thickness)
-          result += `<mfrac linethickness="${serializeLatexValue(thickness)}">`;
+          result += `<mfrac linethickness="${xmlEscape(serializeLatexValue(thickness))}">`;
         else result += '<mfrac>';
         result += toMathML(atom.above, options) || '<mi>&nbsp;</mi>';
         result += toMathML(atom.below, options) || '<mi>&nbsp;</mi>';
@@ -886,7 +887,9 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
       result += '<mover accent="true"' + makeID(atom.id, options) + '>';
       result += toMathML(atom.body, options);
       result +=
-        '<mo>' + (SPECIAL_ACCENTS[command] || accentAtom.accent) + '</mo>';
+        '<mo>' +
+        (SPECIAL_ACCENTS[command] || xmlEscape(accentAtom.accent)) +
+        '</mo>';
       result += '</mover>';
       break;
 
@@ -1010,7 +1013,7 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
         '<mo separator="true"' +
         makeID(atom.id, options) +
         '>' +
-        command +
+        xmlEscape(command) +
         '</mo>';
       break;
 
@@ -1021,7 +1024,9 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
         // Not ZERO-WIDTH
         result = '<mo' + makeID(atom.id, options) + '>';
         result +=
-          command === '\\operatorname' ? atom.body : command || atom.body;
+          command && command !== '\\operatorname'
+            ? xmlEscape(command)
+            : toString(atom.body);
         result += '</mo>';
       }
 
@@ -1077,8 +1082,9 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
       }
 
       result +=
+        '"' +
         makeID(atom.id, options) +
-        '">' +
+        '>' +
         toMathML(atom.body, options) +
         '</menclose>';
       break;
@@ -1128,7 +1134,8 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
       break;
     case 'macro':
       {
-        const body = atom.command + toString((atom as MacroAtom).macroArgs);
+        const body =
+          xmlEscape(atom.command) + toString((atom as MacroAtom).macroArgs);
         if (body) result += `<mo ${makeID(atom.id, options)}>${body}</mo>`;
       }
       break;
